@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "synapcores-voice-agent"
+version = "0.1.0"
+description = "Reference voice agent where SynapCores is the brain — STT -> recall/route/RAG/GENERATE -> TTS, on one database."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "SynapCores" }]
+keywords = ["voice-agent", "rag", "vector", "embeddings", "stt", "tts", "synapcores", "llm", "mcp"]
+
+# The core package depends only on the Python stdlib (urllib for REST). The
+# extras below add real STT/TTS engines; install what you need.
+dependencies = []
+
+[project.optional-dependencies]
+# Real speech-to-text (local).
+stt = ["openai-whisper>=20231117"]
+# A faster, streaming STT alternative (swap WhisperSTT for a faster-whisper adapter).
+stt-fast = ["faster-whisper>=1.0.0"]
+# .env file loading convenience (the agent also has a built-in minimal loader).
+dotenv = ["python-dotenv>=1.0.0"]
+dev = ["pytest>=7.0"]
+
+[project.scripts]
+synapcores-voice-agent = "synapcores_voice_agent.__main__:main"
+
+[project.urls]
+Recipes = "https://synapcores.com/recipes/voice-agents/"
+
+[tool.setuptools]
+packages = ["synapcores_voice_agent"]
