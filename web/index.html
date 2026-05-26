@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title id="page-title">Voice Support</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <div class="app">
+    <!-- ====================== LEFT: voice / conversation ================== -->
+    <section class="voice-pane">
+      <header class="voice-header">
+        <div class="brand">
+          <div class="avatar" id="brand-avatar">🎧</div>
+          <div class="brand-text">
+            <div class="brand-title" id="brand-title">Voice Support</div>
+            <div class="brand-sub">AI voice agent</div>
+          </div>
+        </div>
+        <div class="header-right">
+          <span class="status"><span class="dot" id="conn-dot"></span> <span id="conn-text">Online</span></span>
+          <span class="demo-pill">DEMO</span>
+        </div>
+      </header>
+
+      <div class="caller-row">
+        <label for="caller">Caller</label>
+        <input id="caller" type="text" value="sam" spellcheck="false"
+               title="A stable caller id so memory persists across turns" />
+        <span class="call-id" id="call-id-label">call: —</span>
+      </div>
+
+      <div class="messages" id="transcript" aria-live="polite">
+        <div class="convo-hint" id="convo-hint">
+          Tap the mic and speak — or type below.<br />
+          <span class="convo-hint-sub">Watch the Brain panel light up as the engine recalls, routes, caches, and grounds each answer.</span>
+        </div>
+      </div>
+
+      <div class="mic-stage">
+        <button id="mic" class="mic-btn" title="Push to talk" aria-label="Push to talk">
+          <svg class="mic-svg" viewBox="0 0 24 24" width="30" height="30" aria-hidden="true">
+            <path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V6a3 3 0 1 0-6 0v5a3 3 0 0 0 3 3z"/>
+            <path fill="currentColor" d="M19 11a1 1 0 1 0-2 0 5 5 0 0 1-10 0 1 1 0 1 0-2 0 7 7 0 0 0 6 6.92V21a1 1 0 1 0 2 0v-3.08A7 7 0 0 0 19 11z"/>
+          </svg>
+        </button>
+        <div class="mic-status" id="mic-status">Tap to talk</div>
+        <div class="interim" id="interim"></div>
+        <div class="speaking" id="speaking" hidden><span class="wave"></span><span class="wave"></span><span class="wave"></span> speaking…</div>
+      </div>
+
+      <form class="composer" id="type-form" autocomplete="off">
+        <input
+          type="text"
+          id="type-input"
+          class="composer-input"
+          placeholder="…or type a message and press Enter"
+          aria-label="Type your message"
+        />
+        <button type="submit" id="type-send" class="send-btn" aria-label="Send">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+            <path fill="currentColor" d="M3.4 20.4 21 12 3.4 3.6 3.4 10l12.6 2-12.6 2z" />
+          </svg>
+        </button>
+      </form>
+      <div class="notice" id="stt-notice" hidden></div>
+    </section>
+
+    <!-- ====================== RIGHT: Brain sidebar ======================= -->
+    <aside class="brain-pane">
+      <header class="brain-header">
+        <div class="brain-title">🧠 SynapCores — what the brain is doing</div>
+        <div class="brain-meta">
+          <span class="badge" id="dim-badge">embed dim —</span>
+          <span class="badge badge-src" id="src-badge">source —</span>
+        </div>
+      </header>
+
+      <div class="brain-body">
+        <div class="brain-card" id="card-memory">
+          <div class="brain-card-head">
+            <span class="card-icon">🗂️</span>
+            <span class="card-name">Caller memory recalled</span>
+          </div>
+          <div class="brain-card-body" id="memory-body"><span class="empty">—</span></div>
+        </div>
+
+        <div class="brain-card" id="card-skill">
+          <div class="brain-card-head">
+            <span class="card-icon">🧭</span>
+            <span class="card-name">Skill routed</span>
+          </div>
+          <div class="brain-card-body" id="skill-body"><span class="empty">—</span></div>
+        </div>
+
+        <div class="brain-card" id="card-cache">
+          <div class="brain-card-head">
+            <span class="card-icon">⚡</span>
+            <span class="card-name">Semantic cache</span>
+          </div>
+          <div class="brain-card-body" id="cache-body"><span class="empty">—</span></div>
+        </div>
+
+        <div class="brain-card" id="card-grounding">
+          <div class="brain-card-head">
+            <span class="card-icon">📚</span>
+            <span class="card-name">Grounding (RAG)</span>
+          </div>
+          <div class="brain-card-body" id="grounding-body"><span class="empty">—</span></div>
+        </div>
+
+        <div class="brain-card source-card" id="card-source">
+          <div class="brain-card-head">
+            <span class="card-icon">🎯</span>
+            <span class="card-name">Answer source</span>
+          </div>
+          <div class="brain-card-body" id="source-body"><span class="empty">—</span></div>
+        </div>
+
+        <div class="model-note" id="model-note"></div>
+      </div>
+    </aside>
+  </div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

@@ -1,4 +1,8 @@
-# Core package needs NOTHING beyond the Python stdlib (REST via urllib).
+# Browser voice console (the default `python -m synapcores_voice_agent`):
+# serves the UI + the WebSocket turn flow on one port.
+aiohttp>=3.9
+
+# The brain client itself needs NOTHING beyond the Python stdlib (REST via urllib).
 #
 # Optional real audio engines — uncomment what you want to run:
 #

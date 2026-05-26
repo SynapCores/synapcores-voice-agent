@@ -1,5 +1,9 @@
 # synapcores-voice-agent
 
+> **Talk to the agent in your browser; watch the *database* think.** Web Speech API for the mic + speaker; SynapCores for memory, intent routing, RAG, semantic cache, and generation.
+
+![SynapCores voice console — branded voice agent + live Brain debug sidebar](voice-console-branded.png)
+
 A **real, forkable reference voice agent** where **[SynapCores](https://synapcores.com) is the brain.**
 
 It runs the full voice loop —
@@ -22,6 +26,43 @@ at [synapcores.com/recipes/voice-agents](https://synapcores.com/recipes/voice-ag
 > handed to the separate **rust-sip** work. This reference proves the **DB-backed brain** using a
 > file / CLI harness (and a documented mic/speaker swap), so you can verify the loop end-to-end
 > without a phone line.
+
+---
+
+## Browser voice console (real-time conversation)
+
+The fastest way to **talk to the agent out loud** — no command-line conversation, just a browser:
+
+```bash
+python -m synapcores_voice_agent      # your default browser opens — then just talk
+```
+
+That single command starts a small **aiohttp** server (default `http://127.0.0.1:8800`,
+`--port` to override) and auto-opens your browser. From there everything happens **in the
+browser**:
+
+- a prominent **mic button** captures your speech with the browser's **Web Speech API**
+  (`SpeechRecognition`) — push-to-talk;
+- each final transcript is sent over a **WebSocket** (`/ws`) to this server, which runs **one
+  real `VoiceBrain.handle_turn`** against SynapCores and streams back `thinking → brain → reply`;
+- the reply is spoken back with the browser's **`speechSynthesis`**;
+- a live **Brain panel** lights up per turn — **caller memory recalled**, **skill routed**
+  (name + score + TRIGGER/REPROMPT), **semantic cache** (hit/miss + similarity), **grounding**
+  (RAG chunks), and the **answer source** (`cache | rag | reprompt`) — so you can *see* the
+  database remembering and reasoning while you speak.
+
+The caller id (default **`sam`**) is stable across turns so memory persists — ask a follow-up and
+watch the recall fire ("it remembered me"). A fresh `call_id` is created per page load.
+
+**Requirements:** Chrome or Edge with a microphone (the Web Speech API). In other browsers the
+page shows a notice and a **typed input** fallback so it still works (and is testable headlessly).
+
+> The **brain** is SynapCores reached over a **WebSocket**; the **STT/TTS** are the browser's
+> built-ins. The self-hosted **Whisper/Piper** engines (`audio.py`, used by the `text`/`file`
+> subcommands below) remain the **alternative I/O layer** for offline / no-browser environments.
+
+The server auto-creates the schema and **auto-seeds** the Acme scenario on first launch if the
+brain is empty, so the console is ready the moment the page loads.
 
 ---
 
@@ -87,11 +128,17 @@ cp .env.example .env
 # edit .env: set SYNAPCORES_PASSWORD to the first-boot password (or SYNAPCORES_TOKEN)
 ```
 
-### 3. Install + seed + run
+### 3. Install + run
 
 ```bash
-pip install -e .            # core needs only the stdlib; see extras below for real STT
-python -m synapcores_voice_agent seed
+pip install -e .            # installs aiohttp for the browser console; see extras for real STT
+
+# DEFAULT — the browser voice console (auto-seeds + opens your browser; then just talk):
+python -m synapcores_voice_agent
+
+# --- utility subcommands (the conversation is the browser; these are for setup/headless) ---
+python -m synapcores_voice_agent seed       # create schema + load the support scenario
+python -m synapcores_voice_agent reset      # drop all agent tables
 
 # text-as-voice (skips STT; runs the brain; speaks the reply via TTS):
 python -m synapcores_voice_agent text "the app keeps crashing when I export" --caller caller-5
@@ -188,10 +235,15 @@ python scripts/verify_e2e.py
 synapcores_voice_agent/
   client.py      REST client for SynapCores (auth + query) — the only DB touchpoint
   brain.py       VoiceBrain — every method is one certified voice recipe
+  web.py         aiohttp server: serves the UI + the /ws WebSocket turn flow
   audio.py       pluggable STT/TTS interfaces + Whisper/Piper/espeak/Mock engines
   config.py      .env-driven config (with a minimal built-in .env loader)
   seed_data.py   the Acme support scenario (skills, KB, cache, caller memory)
-  __main__.py    CLI / file harness (seed | text | file | demo | reset)
+  __main__.py    launcher (default = browser console) + seed | reset | text | file | demo
+web/
+  index.html     the dark voice console (mic, transcript, live Brain panel)
+  app.js         Web Speech API STT/TTS + WebSocket turn flow + Brain animation
+  style.css      console styling
 examples/
   mcp_shim.py    the same brain reached over MCP instead of REST
 scripts/

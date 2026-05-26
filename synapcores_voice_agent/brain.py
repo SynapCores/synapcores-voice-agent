@@ -58,37 +58,63 @@ class BrainTurn:
 
 class VoiceBrain:
     def __init__(self, client: SynapCoresClient, *, route_threshold: float = 0.32,
-                 cache_threshold: float = 0.55) -> None:
+                 cache_threshold: float = 0.92) -> None:
+        # cache_threshold is intentionally HIGH (0.92, matching the engine's
+        # ai_cache default). A semantic answer cache must only serve a cached
+        # reply when the new question is essentially the SAME question reworded.
+        # Lower values (the old 0.55) let merely topic-related questions collide,
+        # so a different question gets a stale answer with the LLM skipped —
+        # which produces confident-sounding nonsense. Tune up, not down.
         self.db = client
         self.route_threshold = route_threshold
         self.cache_threshold = cache_threshold
+        self._embed_dim: Optional[int] = None
 
     # ------------------------------------------------------------------ #
     # Schema
     # ------------------------------------------------------------------ #
+    @property
+    def embed_dim(self) -> int:
+        """The configured embedding model's dimensionality — probed once, cached.
+
+        Probes ``vector_dims(EMBED(...))`` so the same agent runs on the bundled
+        MiniLM (384) or any BYO embedding model (e.g. OpenAI, 1536) with no code
+        change — the embedding-agnostic / production path. Falls back to 384 (the
+        CE default) if the probe is unavailable.
+        """
+        if self._embed_dim is None:
+            try:
+                self._embed_dim = int(self.db.scalar(
+                    f"SELECT vector_dims(EMBED({sql_str('probe')})) AS d"))
+            except Exception:
+                self._embed_dim = 384
+        return self._embed_dim
+
     def ensure_schema(self) -> None:
-        """Create the five tables + a turns log. VECTOR(384) matches the bundled
-        MiniLM embedder used by EMBED()."""
+        """Create the five tables + a turns log. Vector columns are sized to the
+        live embedding model (probed via ``self.embed_dim``) so this works on the
+        bundled MiniLM (384) or any BYO embedding model (e.g. OpenAI, 1536)."""
+        dim = self.embed_dim
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_MEMORY} (
               memory_id INTEGER PRIMARY KEY,
               caller_id TEXT,
               content   TEXT,
-              embedding VECTOR(384)
+              embedding VECTOR({dim})
             )""")
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_SKILLS} (
               skill_id    INTEGER PRIMARY KEY,
               skill_name  TEXT,
               description TEXT,
-              embedding   VECTOR(384)
+              embedding   VECTOR({dim})
             )""")
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_KB} (
               chunk_id  INTEGER PRIMARY KEY,
               source    TEXT,
               content   TEXT,
-              embedding VECTOR(384)
+              embedding VECTOR({dim})
             )""")
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_CACHE} (
@@ -96,7 +122,7 @@ class VoiceBrain:
               question  TEXT,
               answer    TEXT,
               hits      INTEGER DEFAULT 0,
-              embedding VECTOR(384)
+              embedding VECTOR({dim})
             )""")
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_TURNS} (
@@ -105,7 +131,7 @@ class VoiceBrain:
               caller_id  TEXT,
               speaker    TEXT,
               transcript TEXT,
-              embedding  VECTOR(384)
+              embedding  VECTOR({dim})
             )""")
         self.db.execute(f"""
             CREATE TABLE IF NOT EXISTS {T_SUMMARY} (
@@ -303,8 +329,13 @@ class VoiceBrain:
             turn.reply = reply
             turn.grounding = chunks
             turn.source = "rag"
-            # 5) warm the cache so the next paraphrase is instant
-            if reply:
+            # 5) warm the cache so the next *true* paraphrase is instant — but
+            #    never cache a deferral ("I'll check and follow up"): caching a
+            #    non-answer would then serve it to unrelated future callers.
+            deferral = any(p in reply.lower() for p in
+                           ("follow up", "check on", "get back to you",
+                            "i'll check", "let me check", "i will check"))
+            if reply and not deferral:
                 self.cache_store(utterance, reply)
 
         # 6) log the agent turn (so the rolling summary / cross-call memory grows)

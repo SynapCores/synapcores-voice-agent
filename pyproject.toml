@@ -12,9 +12,10 @@ requires-python = ">=3.9"
 authors = [{ name = "SynapCores" }]
 keywords = ["voice-agent", "rag", "vector", "embeddings", "stt", "tts", "synapcores", "llm", "mcp"]
 
-# The core package depends only on the Python stdlib (urllib for REST). The
-# extras below add real STT/TTS engines; install what you need.
-dependencies = []
+# The brain client depends only on the Python stdlib (urllib for REST). The
+# browser voice console (the default launcher) serves its UI + the WebSocket
+# turn flow with aiohttp. The extras below add real self-hosted STT/TTS engines.
+dependencies = ["aiohttp>=3.9"]
 
 [project.optional-dependencies]
 # Real speech-to-text (local).
@@ -33,3 +34,7 @@ Recipes = "https://synapcores.com/recipes/voice-agents/"
 
 [tool.setuptools]
 packages = ["synapcores_voice_agent"]
+# Ship the browser voice console assets alongside the package for non-editable
+# installs (editable installs resolve them in-tree via Path(__file__).parent.parent).
+[tool.setuptools.data-files]
+"synapcores_voice_agent_web" = ["web/index.html", "web/app.js", "web/style.css"]

@@ -1,22 +1,25 @@
-"""CLI / file harness for the SynapCores voice agent.
+"""Launcher + utilities for the SynapCores voice agent.
 
-Because this environment (and many dev boxes) has no mic/speaker, the reference
-loop runs on FILES and TEXT — proving the DB-backed brain end-to-end. Swapping
-in a live mic/speaker or telephony is a change to the audio adapters only.
+DEFAULT (no subcommand): launch the BROWSER voice console — a real-time, spoken
+conversation in the browser over a WebSocket, with SynapCores as the brain. The
+browser is ears + mouth (Web Speech API); the only step is this launcher, which
+starts the server and auto-opens your browser. No command-line conversation.
 
-Subcommands
------------
+  python -m synapcores_voice_agent            # launch the browser voice console
+  python -m synapcores_voice_agent --port 9000
+
+Utility subcommands (no live conversation here — the conversation is the browser):
   seed                       Create schema + load the support scenario.
+  reset                      Drop all agent tables.
   text "<utterance>"         text-as-voice: skip STT, run the brain, TTS the reply.
   file <audio_in> [-o out]   audio-in file -> STT -> brain -> TTS -> audio-out file.
   demo                       Scripted multi-turn returning-caller conversation.
-  reset                      Drop all agent tables.
 
 Examples
 --------
+  python -m synapcores_voice_agent
   python -m synapcores_voice_agent seed
   python -m synapcores_voice_agent text "the app keeps crashing when I export" --caller caller-5
-  python -m synapcores_voice_agent file examples/sam_call.wav -o out/reply.wav --caller caller-5
   python -m synapcores_voice_agent demo
 """
 
@@ -24,6 +27,8 @@ from __future__ import annotations
 
 import argparse
 import sys
+import threading
+import webbrowser
 from pathlib import Path
 
 from .audio import pick_stt, pick_tts, read_wav_meta
@@ -142,11 +147,52 @@ def cmd_reset(cfg: Config, args) -> None:
     print("Dropped all agent tables.")
 
 
+def cmd_web(cfg: Config, args) -> None:
+    """Launch the browser voice console and auto-open the default browser.
+
+    This is the DEFAULT action. After this, the entire conversation happens in
+    the browser (mic -> WebSocket -> SynapCores brain -> spoken reply); there is
+    no command-line conversation.
+    """
+    # Imported lazily so the utility subcommands don't require aiohttp.
+    from . import web as web_mod
+
+    host = "127.0.0.1"
+    port = int(args.port)
+    url = f"http://{host}:{port}"
+
+    print("=" * 64)
+    print("  SynapCores voice console (real-time, in the browser)")
+    print("  Brain : SynapCores over a WebSocket  |  Ears+Mouth : your browser")
+    print(f"  Open  : {url}")
+    print("  Mic   : Chrome/Edge + microphone (Web Speech API). A typed")
+    print("          fallback is shown if speech recognition is unavailable.")
+    print("=" * 64)
+
+    if not getattr(args, "no_browser", False):
+        # Open the browser shortly after the server starts accepting connections.
+        threading.Timer(1.2, lambda: webbrowser.open(url)).start()
+
+    try:
+        web_mod.run(cfg, host=host, port=port)
+    except KeyboardInterrupt:
+        print("\nShutting down voice console.")
+
+
 def main(argv=None) -> None:
     p = argparse.ArgumentParser(prog="synapcores_voice_agent",
-                                description="Reference voice agent — SynapCores is the brain.")
+                                description="Voice agent — SynapCores is the brain. "
+                                            "Run with no subcommand to launch the "
+                                            "browser voice console.")
     p.add_argument("--env", default=".env", help="path to .env file (default: .env)")
-    sub = p.add_subparsers(dest="cmd", required=True)
+    # Launcher options live on the top-level parser so the default (no subcommand)
+    # action can use them without the user remembering a 'web' subcommand.
+    p.add_argument("--port", type=int, default=8800,
+                   help="port for the browser voice console (default: 8800)")
+    p.add_argument("--no-browser", action="store_true",
+                   help="do not auto-open the browser (e.g. headless verification)")
+    p.set_defaults(func=cmd_web)
+    sub = p.add_subparsers(dest="cmd")
 
     sp = sub.add_parser("seed", help="create schema + load the support scenario")
     sp.add_argument("--fresh", action="store_true", help="drop tables first")
